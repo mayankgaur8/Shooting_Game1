@@ -1,0 +1,1349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Border Strike - Tactical Mission</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        #gameContainer {
+            position: relative;
+            width: 100%;
+            max-width: 1200px;
+            height: 100vh;
+            max-height: 800px;
+            background: #0f3460;
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.5);
+        }
+
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(180deg, #1a4d2e 0%, #2d5016 50%, #3a3a1a 100%);
+        }
+
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 20px;
+            background: linear-gradient(180deg, rgba(0,0,0,0.8) 0%, rgba(0,0,0,0) 100%);
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            font-weight: bold;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .hud-item {
+            background: rgba(0,0,0,0.6);
+            padding: 10px 20px;
+            border-radius: 5px;
+            border: 2px solid #ff6b35;
+        }
+
+        .hud-health {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .health-bar {
+            width: 150px;
+            height: 20px;
+            background: #333;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 2px solid #ff6b35;
+        }
+
+        .health-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #ff6b35 0%, #f7931e 100%);
+            transition: width 0.3s;
+        }
+
+        #gameOver, #victory, #startScreen, #weaponSelect {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.95);
+            padding: 40px;
+            border-radius: 15px;
+            text-align: center;
+            color: white;
+            border: 3px solid #ff6b35;
+            display: none;
+            z-index: 100;
+            max-width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        #startScreen {
+            display: block;
+        }
+
+        .weapon-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin: 20px 0;
+        }
+
+        .weapon-card {
+            background: linear-gradient(135deg, rgba(255,107,53,0.1) 0%, rgba(247,147,30,0.1) 100%);
+            border: 2px solid #ff6b35;
+            border-radius: 10px;
+            padding: 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .weapon-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(255,107,53,0.5);
+            border-color: #f7931e;
+            background: linear-gradient(135deg, rgba(255,107,53,0.2) 0%, rgba(247,147,30,0.2) 100%);
+        }
+
+        .weapon-icon {
+            font-size: 3em;
+            margin-bottom: 10px;
+        }
+
+        .weapon-card h3 {
+            color: #ff6b35;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+        }
+
+        .weapon-stats {
+            text-align: left;
+            margin: 15px 0;
+            padding: 10px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 5px;
+        }
+
+        .weapon-stats p {
+            margin: 5px 0;
+            font-size: 0.9em;
+        }
+
+        .weapon-desc {
+            font-size: 0.85em;
+            color: #ccc;
+            font-style: italic;
+            margin-top: 10px;
+        }
+
+        #currentWeapon {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.8);
+            padding: 10px 20px;
+            border-radius: 5px;
+            border: 2px solid #ff6b35;
+            color: white;
+            font-weight: bold;
+            z-index: 5;
+        }
+
+        #gameControls {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            display: none;
+            gap: 10px;
+            z-index: 10;
+            flex-direction: column;
+        }
+
+        .control-btn {
+            background: linear-gradient(135deg, rgba(255,107,53,0.9) 0%, rgba(247,147,30,0.9) 100%);
+            color: white;
+            border: 2px solid #ff6b35;
+            padding: 10px 20px;
+            font-size: 0.9em;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.2s;
+            box-shadow: 0 2px 10px rgba(255, 107, 53, 0.4);
+            margin: 0;
+        }
+
+        .control-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 15px rgba(255, 107, 53, 0.6);
+            background: linear-gradient(135deg, rgba(255,107,53,1) 0%, rgba(247,147,30,1) 100%);
+        }
+
+        .control-btn:active {
+            transform: scale(0.95);
+        }
+
+        #abortConfirm {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.95);
+            padding: 40px;
+            border-radius: 15px;
+            text-align: center;
+            color: white;
+            border: 3px solid #ff6b35;
+            display: none;
+            z-index: 150;
+            max-width: 90%;
+        }
+
+        #abortConfirm h2 {
+            color: #ff6b35;
+            margin-bottom: 20px;
+        }
+
+        #abortConfirm p {
+            margin: 15px 0;
+            font-size: 1.1em;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 25px;
+        }
+
+        .btn-confirm {
+            background: linear-gradient(135deg, #ff0000 0%, #cc0000 100%);
+        }
+
+        .btn-confirm:hover {
+            background: linear-gradient(135deg, #ff3333 0%, #ff0000 100%);
+        }
+
+        .btn-cancel {
+            background: linear-gradient(135deg, #666 0%, #444 100%);
+        }
+
+        .btn-cancel:hover {
+            background: linear-gradient(135deg, #888 0%, #666 100%);
+        }
+
+        h1 {
+            color: #ff6b35;
+            margin-bottom: 20px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+        }
+
+        h2 {
+            color: #f7931e;
+            margin-bottom: 15px;
+            font-size: 2em;
+        }
+
+        button {
+            background: linear-gradient(135deg, #ff6b35 0%, #f7931e 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.2em;
+            border-radius: 8px;
+            cursor: pointer;
+            margin: 10px;
+            font-weight: bold;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 4px 15px rgba(255, 107, 53, 0.4);
+        }
+
+        button:hover {
+            transform: scale(1.05);
+            box-shadow: 0 6px 20px rgba(255, 107, 53, 0.6);
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        .controls {
+            margin-top: 20px;
+            padding: 20px;
+            background: rgba(255, 107, 53, 0.1);
+            border-radius: 10px;
+            font-size: 0.9em;
+        }
+
+        .controls p {
+            margin: 8px 0;
+        }
+
+        #message {
+            position: absolute;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 107, 53, 0.9);
+            color: white;
+            padding: 15px 30px;
+            border-radius: 8px;
+            font-weight: bold;
+            display: none;
+            z-index: 50;
+            animation: fadeInOut 2s;
+        }
+
+        @keyframes fadeInOut {
+            0%, 100% { opacity: 0; }
+            50% { opacity: 1; }
+        }
+
+        .mission-brief {
+            text-align: left;
+            margin: 20px 0;
+            padding: 15px;
+            background: rgba(255, 107, 53, 0.1);
+            border-left: 4px solid #ff6b35;
+            font-size: 0.95em;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas"></canvas>
+        
+        <div id="hud">
+            <div class="hud-item hud-health">
+                <span>❤️ HEALTH:</span>
+                <div class="health-bar">
+                    <div class="health-fill" id="healthFill"></div>
+                </div>
+            </div>
+            <div class="hud-item">🎯 ENEMIES: <span id="enemyCount">0</span></div>
+            <div class="hud-item">🔫 AMMO: <span id="ammoCount">30</span></div>
+            <div class="hud-item">⭐ SCORE: <span id="scoreCount">0</span></div>
+            <div class="hud-item" style="cursor: pointer; pointer-events: auto;" id="muteBtn" onclick="toggleMute()">🔊 MUTE</div>
+        </div>
+
+        <div id="gameControls">
+            <button class="control-btn" onclick="abortGame()">🚫 ABORT MISSION</button>
+            <button class="control-btn" onclick="restartGameFresh()">🔄 NEW GAME</button>
+        </div>
+
+        <div id="message"></div>
+
+        <div id="currentWeapon">🔫 INSAS Rifle</div>
+
+        <div id="startScreen">
+            <h1>🎖️ BORDER STRIKE 🎖️</h1>
+            <div class="mission-brief">
+                <strong>MISSION BRIEFING:</strong><br>
+                You are an elite soldier of the Indian Army. Intelligence reports indicate enemy forces have established a fortified position across the border. Your mission: infiltrate enemy territory and neutralize all hostile combatants.<br><br>
+                <strong>Objectives:</strong><br>
+                • Eliminate all enemy soldiers<br>
+                • Navigate through obstacles and barriers<br>
+                • Survive and complete the mission<br><br>
+                <strong>Remember:</strong> Stay sharp, aim true, and bring honor to the nation. Jai Hind! 🇮🇳
+            </div>
+            <div class="controls">
+                <p>⌨️ <strong>CONTROLS:</strong></p>
+                <p>W/↑ - Move Forward | S/↓ - Move Backward</p>
+                <p>A/← - Move Left | D/→ - Move Right</p>
+                <p>MOUSE - Aim | LEFT CLICK - Shoot</p>
+                <p>R - Reload | 1/2/3/4 - Switch Weapons</p>
+                <p style="margin-top: 10px; color: #ff6b35;">🔊 Audio enabled for full experience!</p>
+            </div>
+            <button onclick="showWeaponSelect()">START MISSION</button>
+        </div>
+
+        <div id="weaponSelect">
+            <h1>🔫 SELECT YOUR WEAPON 🔫</h1>
+            <p style="margin-bottom: 30px; font-size: 1.1em;">Choose your primary weapon for the mission</p>
+            
+            <div class="weapon-grid">
+                <div class="weapon-card" onclick="selectWeapon('assault')">
+                    <div class="weapon-icon">🔫</div>
+                    <h3>INSAS Rifle</h3>
+                    <div class="weapon-stats">
+                        <p>⚡ Fire Rate: High</p>
+                        <p>💥 Damage: Medium</p>
+                        <p>🎯 Accuracy: High</p>
+                        <p>📦 Ammo: 30</p>
+                    </div>
+                    <div class="weapon-desc">Balanced assault rifle. Good for all situations.</div>
+                </div>
+
+                <div class="weapon-card" onclick="selectWeapon('sniper')">
+                    <div class="weapon-icon">🎯</div>
+                    <h3>Sniper Rifle</h3>
+                    <div class="weapon-stats">
+                        <p>⚡ Fire Rate: Low</p>
+                        <p>💥 Damage: Very High</p>
+                        <p>🎯 Accuracy: Perfect</p>
+                        <p>📦 Ammo: 10</p>
+                    </div>
+                    <div class="weapon-desc">One shot, one kill. For precision shooters.</div>
+                </div>
+
+                <div class="weapon-card" onclick="selectWeapon('smg')">
+                    <div class="weapon-icon">💨</div>
+                    <h3>SMG</h3>
+                    <div class="weapon-stats">
+                        <p>⚡ Fire Rate: Very High</p>
+                        <p>💥 Damage: Low</p>
+                        <p>🎯 Accuracy: Medium</p>
+                        <p>📦 Ammo: 40</p>
+                    </div>
+                    <div class="weapon-desc">Rapid fire weapon. Spray and pray!</div>
+                </div>
+
+                <div class="weapon-card" onclick="selectWeapon('shotgun')">
+                    <div class="weapon-icon">💥</div>
+                    <h3>Shotgun</h3>
+                    <div class="weapon-stats">
+                        <p>⚡ Fire Rate: Very Low</p>
+                        <p>💥 Damage: Extreme</p>
+                        <p>🎯 Accuracy: Low</p>
+                        <p>📦 Ammo: 8</p>
+                    </div>
+                    <div class="weapon-desc">Close range devastation. High risk, high reward.</div>
+                </div>
+            </div>
+        </div>
+
+        <div id="gameOver">
+            <h2>❌ MISSION FAILED</h2>
+            <p style="margin: 20px 0; font-size: 1.2em;">You have been eliminated in action.</p>
+            <p>Score: <span id="finalScore1">0</span></p>
+            <button onclick="restartGame()">RETRY MISSION</button>
+        </div>
+
+        <div id="victory">
+            <h2>🏆 MISSION ACCOMPLISHED!</h2>
+            <p style="margin: 20px 0; font-size: 1.2em;">All enemies neutralized! Well done, soldier!</p>
+            <p>Final Score: <span id="finalScore2">0</span></p>
+            <p>Enemies Eliminated: <span id="enemiesKilled">0</span></p>
+            <button onclick="restartGame()">PLAY AGAIN</button>
+        </div>
+
+        <div id="abortConfirm">
+            <h2>⚠️ ABORT MISSION?</h2>
+            <p>Are you sure you want to abort the current mission?</p>
+            <p style="color: #ff6b35; font-size: 0.95em;">All progress will be lost!</p>
+            <div class="button-group">
+                <button class="btn-confirm" onclick="confirmAbort()">YES, ABORT</button>
+                <button class="btn-cancel" onclick="cancelAbort()">NO, CONTINUE</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Audio System using Web Audio API
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        let isMuted = false;
+
+        // Background Music Generator
+        let backgroundMusic = null;
+        let musicGain = null;
+
+        function createBackgroundMusic() {
+            if (backgroundMusic) return;
+
+            musicGain = audioContext.createGain();
+            musicGain.gain.value = 0.3;
+            musicGain.connect(audioContext.destination);
+
+            // Create layered ambient music
+            const bass = createOscillator(55, 'sine', 0.15);
+            const pad = createOscillator(110, 'triangle', 0.08);
+            const lead = createOscillator(220, 'square', 0.05);
+
+            // Add rhythm with LFO
+            const lfo = audioContext.createOscillator();
+            lfo.frequency.value = 2;
+            const lfoGain = audioContext.createGain();
+            lfoGain.gain.value = 20;
+            lfo.connect(lfoGain);
+            lfoGain.connect(bass.frequency);
+            lfo.start();
+
+            backgroundMusic = { bass, pad, lead, lfo };
+        }
+
+        function createOscillator(freq, type, volume) {
+            const osc = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+            
+            osc.type = type;
+            osc.frequency.value = freq;
+            gain.gain.value = volume;
+            
+            osc.connect(gain);
+            gain.connect(musicGain);
+            osc.start();
+            
+            // Add slight frequency variation for richness
+            setInterval(() => {
+                if (gameActive && !isMuted) {
+                    osc.frequency.value = freq + (Math.random() - 0.5) * 5;
+                }
+            }, 2000);
+            
+            return osc;
+        }
+
+        function playShootSound(weaponType) {
+            if (isMuted) return;
+            
+            const osc = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+            
+            // Different sounds for different weapons
+            switch(weaponType) {
+                case 'sniper':
+                    osc.frequency.value = 150;
+                    osc.type = 'sawtooth';
+                    gain.gain.setValueAtTime(0.3, audioContext.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+                    break;
+                case 'shotgun':
+                    osc.frequency.value = 80;
+                    osc.type = 'square';
+                    gain.gain.setValueAtTime(0.4, audioContext.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.2);
+                    break;
+                case 'smg':
+                    osc.frequency.value = 300;
+                    osc.type = 'square';
+                    gain.gain.setValueAtTime(0.15, audioContext.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.05);
+                    break;
+                default: // assault
+                    osc.frequency.value = 200;
+                    osc.type = 'square';
+                    gain.gain.setValueAtTime(0.2, audioContext.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+            }
+            
+            osc.connect(gain);
+            gain.connect(audioContext.destination);
+            osc.start();
+            osc.stop(audioContext.currentTime + 0.3);
+        }
+
+        function playHitSound() {
+            if (isMuted) return;
+            
+            const osc = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+            
+            osc.frequency.value = 400;
+            osc.type = 'sawtooth';
+            gain.gain.setValueAtTime(0.2, audioContext.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.15);
+            
+            osc.connect(gain);
+            gain.connect(audioContext.destination);
+            osc.start();
+            osc.stop(audioContext.currentTime + 0.15);
+        }
+
+        function playExplosionSound() {
+            if (isMuted) return;
+            
+            const osc = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+            
+            osc.frequency.setValueAtTime(200, audioContext.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(50, audioContext.currentTime + 0.3);
+            osc.type = 'sawtooth';
+            gain.gain.setValueAtTime(0.3, audioContext.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+            
+            osc.connect(gain);
+            gain.connect(audioContext.destination);
+            osc.start();
+            osc.stop(audioContext.currentTime + 0.3);
+        }
+
+        function playReloadSound() {
+            if (isMuted) return;
+            
+            const osc = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+            
+            osc.frequency.setValueAtTime(600, audioContext.currentTime);
+            osc.frequency.linearRampToValueAtTime(400, audioContext.currentTime + 0.2);
+            osc.type = 'sine';
+            gain.gain.setValueAtTime(0.15, audioContext.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.2);
+            
+            osc.connect(gain);
+            gain.connect(audioContext.destination);
+            osc.start();
+            osc.stop(audioContext.currentTime + 0.2);
+        }
+
+        function playVictorySound() {
+            if (isMuted) return;
+            
+            const notes = [523.25, 587.33, 659.25, 783.99]; // C, D, E, G
+            notes.forEach((freq, i) => {
+                setTimeout(() => {
+                    const osc = audioContext.createOscillator();
+                    const gain = audioContext.createGain();
+                    
+                    osc.frequency.value = freq;
+                    osc.type = 'sine';
+                    gain.gain.setValueAtTime(0.2, audioContext.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.4);
+                    
+                    osc.connect(gain);
+                    gain.connect(audioContext.destination);
+                    osc.start();
+                    osc.stop(audioContext.currentTime + 0.4);
+                }, i * 150);
+            });
+        }
+
+        function playDamageSound() {
+            if (isMuted) return;
+            
+            const osc = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+            
+            osc.frequency.value = 150;
+            osc.type = 'sawtooth';
+            gain.gain.setValueAtTime(0.3, audioContext.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+            
+            osc.connect(gain);
+            gain.connect(audioContext.destination);
+            osc.start();
+            osc.stop(audioContext.currentTime + 0.1);
+        }
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            if (musicGain) {
+                musicGain.gain.value = isMuted ? 0 : 0.3;
+            }
+            updateMuteButton();
+        }
+
+        function updateMuteButton() {
+            const btn = document.getElementById('muteBtn');
+            if (btn) {
+                btn.textContent = isMuted ? '🔇 UNMUTE' : '🔊 MUTE';
+            }
+        }
+
+        // Set canvas size
+        function resizeCanvas() {
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        // Game state
+        let gameActive = false;
+        let score = 0;
+        let enemiesKilled = 0;
+        let currentWeaponType = 'assault';
+
+        // Weapon configurations
+        const weapons = {
+            assault: {
+                name: 'INSAS Rifle',
+                icon: '🔫',
+                damage: 1,
+                fireRate: 15,
+                bulletSpeed: 10,
+                bulletSize: 4,
+                ammo: 30,
+                maxAmmo: 30,
+                spread: 0.05,
+                color: '#ffd700'
+            },
+            sniper: {
+                name: 'Sniper Rifle',
+                icon: '🎯',
+                damage: 3,
+                fireRate: 45,
+                bulletSpeed: 15,
+                bulletSize: 5,
+                ammo: 10,
+                maxAmmo: 10,
+                spread: 0,
+                color: '#00ffff'
+            },
+            smg: {
+                name: 'SMG',
+                icon: '💨',
+                damage: 0.5,
+                fireRate: 8,
+                bulletSpeed: 9,
+                bulletSize: 3,
+                ammo: 40,
+                maxAmmo: 40,
+                spread: 0.15,
+                color: '#ff6b35'
+            },
+            shotgun: {
+                name: 'Shotgun',
+                icon: '💥',
+                damage: 2,
+                fireRate: 60,
+                bulletSpeed: 7,
+                bulletSize: 4,
+                ammo: 8,
+                maxAmmo: 8,
+                spread: 0.3,
+                pellets: 5,
+                color: '#ff0000'
+            }
+        };
+
+        let currentWeapon = weapons.assault;
+        let shootCooldown = 0;
+
+        // Player object
+        const player = {
+            x: 100,
+            y: 300,
+            width: 30,
+            height: 30,
+            speed: 4,
+            health: 100,
+            maxHealth: 100,
+            color: '#138808' // Indian Army green
+        };
+
+        // Input handling
+        const keys = {};
+        const mouse = { x: 0, y: 0, clicked: false };
+
+        document.addEventListener('keydown', (e) => {
+            keys[e.key.toLowerCase()] = true;
+            
+            // Weapon switching
+            if (gameActive) {
+                if (e.key === '1') switchWeapon('assault');
+                if (e.key === '2') switchWeapon('sniper');
+                if (e.key === '3') switchWeapon('smg');
+                if (e.key === '4') switchWeapon('shotgun');
+            }
+        });
+        document.addEventListener('keyup', (e) => keys[e.key.toLowerCase()] = false);
+        
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            mouse.x = e.clientX - rect.left;
+            mouse.y = e.clientY - rect.top;
+        });
+
+        canvas.addEventListener('mousedown', () => {
+            if (gameActive) {
+                mouse.clicked = true;
+                shoot();
+            }
+        });
+
+        canvas.addEventListener('mouseup', () => mouse.clicked = false);
+
+        // Bullets array
+        const bullets = [];
+
+        // Enemies array
+        const enemies = [];
+
+        // Obstacles array
+        const obstacles = [];
+
+        // Particle effects
+        const particles = [];
+
+        function createEnemy() {
+            const size = 25 + Math.random() * 10;
+            return {
+                x: canvas.width + 50,
+                y: Math.random() * (canvas.height - size),
+                width: size,
+                height: size,
+                speed: 1 + Math.random() * 1.5,
+                health: 2,
+                color: '#8B0000', // Enemy color (dark red)
+                shootTimer: Math.random() * 100,
+                type: Math.random() > 0.7 ? 'fast' : 'normal'
+            };
+        }
+
+        function createObstacle() {
+            const types = ['wall', 'barrier', 'bunker'];
+            const type = types[Math.floor(Math.random() * types.length)];
+            let obstacle = {
+                x: canvas.width + 100,
+                y: Math.random() * (canvas.height - 100),
+                type: type
+            };
+
+            if (type === 'wall') {
+                obstacle.width = 20;
+                obstacle.height = 80 + Math.random() * 60;
+                obstacle.color = '#4a4a4a';
+            } else if (type === 'barrier') {
+                obstacle.width = 60;
+                obstacle.height = 30;
+                obstacle.color = '#6b4423';
+            } else {
+                obstacle.width = 50;
+                obstacle.height = 50;
+                obstacle.color = '#2c2c2c';
+            }
+
+            obstacle.speed = 2;
+            return obstacle;
+        }
+
+        function shoot() {
+            if (shootCooldown > 0) return;
+            
+            if (currentWeapon.ammo > 0) {
+                const angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+                
+                // Play weapon sound
+                playShootSound(currentWeaponType);
+                
+                // Shotgun fires multiple pellets
+                const pellets = currentWeapon.pellets || 1;
+                
+                for (let i = 0; i < pellets; i++) {
+                    const spreadAngle = angle + (Math.random() - 0.5) * currentWeapon.spread;
+                    bullets.push({
+                        x: player.x + player.width / 2,
+                        y: player.y + player.height / 2,
+                        vx: Math.cos(spreadAngle) * currentWeapon.bulletSpeed,
+                        vy: Math.sin(spreadAngle) * currentWeapon.bulletSpeed,
+                        radius: currentWeapon.bulletSize,
+                        damage: currentWeapon.damage,
+                        color: currentWeapon.color
+                    });
+                }
+                
+                currentWeapon.ammo--;
+                shootCooldown = currentWeapon.fireRate;
+                updateHUD();
+
+                // Muzzle flash particles
+                for (let i = 0; i < 5; i++) {
+                    particles.push({
+                        x: player.x + player.width / 2,
+                        y: player.y + player.height / 2,
+                        vx: Math.cos(angle) * (3 + Math.random() * 2) + (Math.random() - 0.5),
+                        vy: Math.sin(angle) * (3 + Math.random() * 2) + (Math.random() - 0.5),
+                        life: 20,
+                        maxLife: 20,
+                        color: currentWeapon.color
+                    });
+                }
+            } else {
+                showMessage('OUT OF AMMO! Press R to reload');
+            }
+        }
+
+        function reload() {
+            currentWeapon.ammo = currentWeapon.maxAmmo;
+            playReloadSound();
+            updateHUD();
+            showMessage('RELOADED - ' + currentWeapon.name);
+        }
+
+        function switchWeapon(type) {
+            if (weapons[type]) {
+                currentWeaponType = type;
+                currentWeapon = weapons[type];
+                updateHUD();
+                updateWeaponDisplay();
+                showMessage('Switched to ' + currentWeapon.name);
+            }
+        }
+
+        function updateWeaponDisplay() {
+            document.getElementById('currentWeapon').textContent = currentWeapon.icon + ' ' + currentWeapon.name;
+        }
+
+        function showMessage(text) {
+            const msg = document.getElementById('message');
+            msg.textContent = text;
+            msg.style.display = 'block';
+            setTimeout(() => msg.style.display = 'none', 2000);
+        }
+
+        function updatePlayer() {
+            // Movement
+            if (keys['w'] || keys['arrowup']) player.y -= player.speed;
+            if (keys['s'] || keys['arrowdown']) player.y += player.speed;
+            if (keys['a'] || keys['arrowleft']) player.x -= player.speed;
+            if (keys['d'] || keys['arrowright']) player.x += player.speed;
+            if (keys['r']) {
+                reload();
+                keys['r'] = false;
+            }
+
+            // Boundaries
+            player.x = Math.max(0, Math.min(canvas.width - player.width, player.x));
+            player.y = Math.max(0, Math.min(canvas.height - player.height, player.y));
+        }
+
+        function updateBullets() {
+            // Decrease shoot cooldown
+            if (shootCooldown > 0) shootCooldown--;
+            
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                const bullet = bullets[i];
+                bullet.x += bullet.vx;
+                bullet.y += bullet.vy;
+
+                // Remove off-screen bullets
+                if (bullet.x < 0 || bullet.x > canvas.width || bullet.y < 0 || bullet.y > canvas.height) {
+                    bullets.splice(i, 1);
+                    continue;
+                }
+
+                // Check collision with enemies
+                for (let j = enemies.length - 1; j >= 0; j--) {
+                    const enemy = enemies[j];
+                    if (bullet.x > enemy.x && bullet.x < enemy.x + enemy.width &&
+                        bullet.y > enemy.y && bullet.y < enemy.y + enemy.height) {
+                        
+                        const damage = bullet.damage || 1;
+                        enemy.health -= damage;
+                        bullets.splice(i, 1);
+                        
+                        // Play hit sound
+                        playHitSound();
+                        
+                        // Hit particles
+                        for (let k = 0; k < 8; k++) {
+                            particles.push({
+                                x: bullet.x,
+                                y: bullet.y,
+                                vx: (Math.random() - 0.5) * 4,
+                                vy: (Math.random() - 0.5) * 4,
+                                life: 30,
+                                maxLife: 30,
+                                color: '#ff0000'
+                            });
+                        }
+
+                        if (enemy.health <= 0) {
+                            enemies.splice(j, 1);
+                            const points = Math.floor(100 * damage);
+                            score += points;
+                            enemiesKilled++;
+                            
+                            // Play explosion sound
+                            playExplosionSound();
+                            
+                            updateHUD();
+                            showMessage('ENEMY DOWN! +' + points);
+                        }
+                        break;
+                    }
+                }
+
+                // Check collision with obstacles
+                for (let j = obstacles.length - 1; j >= 0; j--) {
+                    const obs = obstacles[j];
+                    if (bullet.x > obs.x && bullet.x < obs.x + obs.width &&
+                        bullet.y > obs.y && bullet.y < obs.y + obs.height) {
+                        bullets.splice(i, 1);
+                        break;
+                    }
+                }
+            }
+        }
+
+        function updateEnemies() {
+            // Spawn new enemies
+            if (Math.random() < 0.02 && enemies.length < 8) {
+                enemies.push(createEnemy());
+            }
+
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                const enemy = enemies[i];
+                
+                // Move towards player
+                const dx = player.x - enemy.x;
+                const dy = player.y - enemy.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                
+                if (dist > 200) {
+                    enemy.x += (dx / dist) * enemy.speed;
+                    enemy.y += (dy / dist) * enemy.speed;
+                } else {
+                    // Shoot at player
+                    enemy.shootTimer++;
+                    if (enemy.shootTimer > 60) {
+                        enemy.shootTimer = 0;
+                        const angle = Math.atan2(player.y - enemy.y, player.x - enemy.x);
+                        bullets.push({
+                            x: enemy.x + enemy.width / 2,
+                            y: enemy.y + enemy.height / 2,
+                            vx: Math.cos(angle) * 5,
+                            vy: Math.sin(angle) * 5,
+                            radius: 3,
+                            isEnemy: true
+                        });
+                    }
+                }
+
+                // Check collision with player
+                if (checkCollision(player, enemy)) {
+                    player.health -= 10;
+                    enemies.splice(i, 1);
+                    playDamageSound();
+                    updateHUD();
+                    
+                    if (player.health <= 0) {
+                        gameOver();
+                    }
+                }
+
+                // Remove off-screen enemies
+                if (enemy.x < -100) {
+                    enemies.splice(i, 1);
+                }
+            }
+
+            // Check enemy bullets hitting player
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                const bullet = bullets[i];
+                if (bullet.isEnemy) {
+                    if (bullet.x > player.x && bullet.x < player.x + player.width &&
+                        bullet.y > player.y && bullet.y < player.y + player.height) {
+                        player.health -= 5;
+                        bullets.splice(i, 1);
+                        playDamageSound();
+                        updateHUD();
+                        
+                        if (player.health <= 0) {
+                            gameOver();
+                        }
+                    }
+                }
+            }
+        }
+
+        function updateObstacles() {
+            // Spawn obstacles
+            if (Math.random() < 0.015 && obstacles.length < 6) {
+                obstacles.push(createObstacle());
+            }
+
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                const obs = obstacles[i];
+                obs.x -= obs.speed;
+
+                // Check collision with player
+                if (checkCollision(player, obs)) {
+                    player.health -= 0.5;
+                    if (Math.random() < 0.05) { // Play sound occasionally to avoid spam
+                        playDamageSound();
+                    }
+                    updateHUD();
+                    
+                    if (player.health <= 0) {
+                        gameOver();
+                    }
+                }
+
+                // Remove off-screen obstacles
+                if (obs.x + obs.width < 0) {
+                    obstacles.splice(i, 1);
+                }
+            }
+        }
+
+        function updateParticles() {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life--;
+                p.vx *= 0.98;
+                p.vy *= 0.98;
+
+                if (p.life <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+        }
+
+        function checkCollision(a, b) {
+            return a.x < b.x + b.width &&
+                   a.x + a.width > b.x &&
+                   a.y < b.y + b.height &&
+                   a.y + a.height > b.y;
+        }
+
+        function drawPlayer() {
+            // Draw player (soldier)
+            ctx.fillStyle = player.color;
+            ctx.fillRect(player.x, player.y, player.width, player.height);
+            
+            // Draw gun direction
+            const angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(player.x + player.width / 2, player.y + player.height / 2);
+            ctx.lineTo(
+                player.x + player.width / 2 + Math.cos(angle) * 25,
+                player.y + player.height / 2 + Math.sin(angle) * 25
+            );
+            ctx.stroke();
+        }
+
+        function drawBullets() {
+            bullets.forEach(bullet => {
+                ctx.fillStyle = bullet.isEnemy ? '#ff0000' : (bullet.color || '#ffd700');
+                ctx.beginPath();
+                ctx.arc(bullet.x, bullet.y, bullet.radius, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Add glow effect
+                if (!bullet.isEnemy) {
+                    ctx.shadowBlur = 10;
+                    ctx.shadowColor = bullet.color || '#ffd700';
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                }
+            });
+        }
+
+        function drawEnemies() {
+            enemies.forEach(enemy => {
+                ctx.fillStyle = enemy.color;
+                ctx.fillRect(enemy.x, enemy.y, enemy.width, enemy.height);
+                
+                // Enemy indicator
+                ctx.fillStyle = '#ff0000';
+                ctx.fillRect(enemy.x, enemy.y - 10, enemy.width, 5);
+                ctx.fillStyle = '#00ff00';
+                ctx.fillRect(enemy.x, enemy.y - 10, enemy.width * (enemy.health / 2), 5);
+            });
+        }
+
+        function drawObstacles() {
+            obstacles.forEach(obs => {
+                ctx.fillStyle = obs.color;
+                ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+                
+                // Add some texture
+                ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+                ctx.strokeRect(obs.x, obs.y, obs.width, obs.height);
+            });
+        }
+
+        function drawParticles() {
+            particles.forEach(p => {
+                const alpha = p.life / p.maxLife;
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = alpha;
+                ctx.fillRect(p.x, p.y, 3, 3);
+            });
+            ctx.globalAlpha = 1;
+        }
+
+        function drawBackground() {
+            // Simple terrain
+            ctx.fillStyle = '#1a4d2e';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Ground texture
+            for (let i = 0; i < canvas.width; i += 50) {
+                ctx.fillStyle = 'rgba(0,0,0,0.1)';
+                ctx.fillRect(i, canvas.height - 20, 40, 20);
+            }
+        }
+
+        function updateHUD() {
+            document.getElementById('enemyCount').textContent = enemies.length;
+            document.getElementById('ammoCount').textContent = currentWeapon.ammo + '/' + currentWeapon.maxAmmo;
+            document.getElementById('scoreCount').textContent = score;
+            
+            const healthPercent = (player.health / player.maxHealth) * 100;
+            document.getElementById('healthFill').style.width = healthPercent + '%';
+        }
+
+        function gameLoop() {
+            if (!gameActive) return;
+
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw
+            drawBackground();
+            drawObstacles();
+            drawEnemies();
+            drawBullets();
+            drawParticles();
+            drawPlayer();
+
+            // Update
+            updatePlayer();
+            updateBullets();
+            updateEnemies();
+            updateObstacles();
+            updateParticles();
+
+            // Victory condition
+            if (score >= 1000 && enemies.length === 0) {
+                victory();
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        function showWeaponSelect() {
+            document.getElementById('startScreen').style.display = 'none';
+            document.getElementById('weaponSelect').style.display = 'block';
+        }
+
+        function selectWeapon(type) {
+            currentWeaponType = type;
+            currentWeapon = weapons[type];
+            document.getElementById('weaponSelect').style.display = 'none';
+            
+            // Resume audio context and start music
+            if (audioContext.state === 'suspended') {
+                audioContext.resume();
+            }
+            createBackgroundMusic();
+            
+            startGame();
+        }
+
+        function startGame() {
+            gameActive = true;
+            score = 0;
+            enemiesKilled = 0;
+            shootCooldown = 0;
+            player.health = player.maxHealth;
+            player.x = 100;
+            player.y = canvas.height / 2;
+            
+            // Reset all weapons ammo
+            for (let key in weapons) {
+                weapons[key].ammo = weapons[key].maxAmmo;
+            }
+            
+            bullets.length = 0;
+            enemies.length = 0;
+            obstacles.length = 0;
+            particles.length = 0;
+            
+            // Show game controls
+            document.getElementById('gameControls').style.display = 'flex';
+            
+            updateHUD();
+            updateWeaponDisplay();
+            gameLoop();
+        }
+
+        function abortGame() {
+            if (gameActive) {
+                document.getElementById('abortConfirm').style.display = 'block';
+            }
+        }
+
+        function confirmAbort() {
+            gameActive = false;
+            document.getElementById('abortConfirm').style.display = 'none';
+            document.getElementById('gameControls').style.display = 'none';
+            document.getElementById('startScreen').style.display = 'block';
+            
+            // Clear game state
+            bullets.length = 0;
+            enemies.length = 0;
+            obstacles.length = 0;
+            particles.length = 0;
+            
+            showMessage('Mission Aborted');
+        }
+
+        function cancelAbort() {
+            document.getElementById('abortConfirm').style.display = 'none';
+        }
+
+        function restartGameFresh() {
+            if (gameActive) {
+                gameActive = false;
+                document.getElementById('gameControls').style.display = 'none';
+                
+                // Clear screens
+                document.getElementById('gameOver').style.display = 'none';
+                document.getElementById('victory').style.display = 'none';
+                document.getElementById('abortConfirm').style.display = 'none';
+                
+                // Show weapon select
+                document.getElementById('weaponSelect').style.display = 'block';
+            }
+        }
+
+        function gameOver() {
+            gameActive = false;
+            document.getElementById('gameControls').style.display = 'none';
+            document.getElementById('finalScore1').textContent = score;
+            document.getElementById('gameOver').style.display = 'block';
+        }
+
+        function victory() {
+            gameActive = false;
+            document.getElementById('gameControls').style.display = 'none';
+            playVictorySound();
+            document.getElementById('finalScore2').textContent = score;
+            document.getElementById('enemiesKilled').textContent = enemiesKilled;
+            document.getElementById('victory').style.display = 'block';
+        }
+
+        function restartGame() {
+            document.getElementById('gameOver').style.display = 'none';
+            document.getElementById('victory').style.display = 'none';
+            document.getElementById('weaponSelect').style.display = 'block';
+        }
+
+        updateHUD();
+    </script>
+</body>
+</html>
